@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Blue Notebook Log</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --main-blue: #e3f2fd;
+            --dark-blue: #64b5f6;
+            --accent-blue: #2196f3;
+            --text-color: #546e7a;
+            --note-white: rgba(255, 255, 255, 0.9);
+        }
+        body { 
+            background-color: #f0f4f8; 
+            background-image: linear-gradient(var(--main-blue) 1px, transparent 1px), linear-gradient(90deg, var(--main-blue) 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: var(--text-color); font-family: -apple-system, sans-serif; margin: 0; padding-bottom: 60px; 
+        }
+        .nav-bar { display: flex; justify-content: space-around; background: var(--note-white); backdrop-filter: blur(5px); border-bottom: 2px solid var(--main-blue); position: sticky; top: 0; z-index: 100; }
+        .nav-item { flex: 1; padding: 15px 0; font-size: 14px; color: #90a4ae; cursor: pointer; text-align: center; }
+        .nav-item.active { color: var(--accent-blue); font-weight: bold; border-bottom: 3px solid var(--accent-blue); }
+        .page { display: none; padding: 20px 15px; animation: fadeIn 0.3s; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .notebook-paper { background: white; border-radius: 20px; padding: 25px 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid var(--main-blue); max-width: 500px; margin: 0 auto; }
+        .memo-input { width: 100%; box-sizing: border-box; padding: 15px; border: 2px solid var(--main-blue); border-radius: 15px; font-size: 16px; margin-bottom: 20px; outline: none; }
+        .emoji-selector { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 20px; }
+        .emoji-option { flex: 1; font-size: 28px; border: 2px solid #f0f0f0; border-radius: 15px; background: #fff; cursor: pointer; height: 60px; display: flex; align-items: center; justify-content: center; }
+        .emoji-option.selected { border-color: var(--accent-blue); background: var(--main-blue); transform: scale(1.05); }
+        .submit-btn { width: 100%; padding: 15px; font-size: 16px; background: var(--accent-blue); color: white; border: none; border-radius: 15px; font-weight: bold; box-shadow: 0 4px 0 #1976d2; margin-bottom: 25px; }
+        .med-btn { width: 100%; padding: 12px; font-size: 14px; background: #fff; border: 2px dashed var(--dark-blue); border-radius: 15px; color: var(--accent-blue); font-weight: bold; }
+        .period-container { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
+        .period-btn { border: 1px solid var(--dark-blue); background: white; color: var(--dark-blue); padding: 5px 12px; border-radius: 20px; font-size: 11px; }
+        .period-btn.active { background: var(--dark-blue); color: white; }
+        .entry-item { background: white; margin-bottom: 10px; padding: 15px; border-radius: 15px; display: flex; align-items: center; gap: 12px; border: 1px solid var(--main-blue); text-align: left; }
+        .entry-time-edit { font-size: 10px; color: var(--accent-blue); width: 75px; border: 1px solid var(--main-blue); background: #f9fbfd; border-radius: 5px; font-family: inherit; }
+        .entry-emoji { font-size: 24px; min-width: 30px; text-align: center; }
+        .entry-memo { font-size: 14px; color: var(--text-color); flex: 1; }
+        .export-btn { background: #fff; border: 1px solid var(--dark-blue); color: var(--dark-blue); padding: 8px 16px; border-radius: 20px; font-size: 12px; margin-top: 15px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <div class="nav-item active" onclick="showPage('input-page', this)">✎ 記録</div>
+        <div class="nav-item" onclick="showPage('chart-page', this)">📊 グラフ</div>
+        <div class="nav-item" onclick="showPage('history-page', this)">🕒 履歴</div>
+    </div>
+    <div id="input-page" class="page active">
+        <div class="notebook-paper">
+            <div id="lastMedDisplay" style="font-size:12px; color:var(--dark-blue); background:var(--main-blue); padding:4px 12px; border-radius:15px; display:inline-block; margin-bottom:15px;">確認中...</div>
+            <input type="text" id="memoField" class="memo-input" placeholder="なにか一言ある？">
+            <div class="emoji-selector">
+                <div class="emoji-option" onclick="selectEmoji('😣', this)">😣</div>
+                <div class="emoji-option" onclick="selectEmoji('🙁', this)">🙁</div>
+                <div class="emoji-option" onclick="selectEmoji('😐', this)">😐</div>
+                <div class="emoji-option" onclick="selectEmoji('😉', this)">😉</div>
+                <div class="emoji-option selected" onclick="selectEmoji('😆', this)">😆</div>
+            </div>
+            <button class="submit-btn" onclick="submitLog()">この内容で記録する</button>
+            <button class="med-btn" onclick="quickMedLog()">💊 服薬だけ記録する</button>
+        </div>
+    </div>
+    <div id="chart-page" class="page">
+        <div class="period-container">
+            <button class="period-btn active" onclick="setPeriod(1, this)">1日</button>
+            <button class="period-btn" onclick="setPeriod(3, this)">3日</button>
+            <button class="period-btn" onclick="setPeriod(7, this)">1週間</button>
+        </div>
+        <div class="notebook-paper">
+            <canvas id="mainChart" style="width:100%; height:300px;"></canvas>
+            <button class="export-btn" onclick="exportChart()">📸 画像保存</button>
+        </div>
+    </div>
+    <div id="history-page" class="page">
+        <div id="historyList"></div>
+        <div style="text-align: center;"><button class="export-btn" onclick="exportCSV()">📥 CSV書き出し</button></div>
+    </div>
+    <script>
+        let logs = JSON.parse(localStorage.getItem('moodLogV7') || '[]');
+        let selectedEmoji = '😆';
+        let currentPeriod = 1;
+        let myChart;
+        function showPage(pageId, navItem) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            navItem.classList.add('active');
+            updateView();
+        }
+        function selectEmoji(emoji, el) {
+            selectedEmoji = emoji;
+            document.querySelectorAll('.emoji-option').forEach(opt => opt.classList.remove('selected'));
+            el.classList.add('selected');
+        }
+        function submitLog() { addEntry(selectedEmoji, document.getElementById('memoField').value); document.getElementById('memoField').value = ''; alert('記録しました'); }
+        function quickMedLog() { addEntry('💊', '服薬'); alert('服薬を記録しました'); }
+        function addEntry(emoji, memo) { logs.unshift({ timestamp: Date.now(), emoji: emoji, memo: memo }); save(); }
+        function setPeriod(days, btn) { currentPeriod = days; document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); updateView(); }
+        function getHoursSinceLastMed(targetTs) { const meds = logs.filter(l => l.emoji === '💊' && l.timestamp < targetTs); return meds.length === 0 ? null : ((targetTs - meds[0].timestamp) / (1000 * 60 * 60)).toFixed(1); }
+        function updateView() {
+            const now = Date.now();
+            const lastHrs = getHoursSinceLastMed(now);
+            document.getElementById('lastMedDisplay').innerText = lastHrs ? `最終服薬から ${lastHrs}h` : '服薬記録なし';
+            renderHistory();
+            if (document.getElementById('chart-page').classList.contains('active')) renderChart();
+        }
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            list.innerHTML = logs.map((l, i) => {
+                const d = new Date(l.timestamp);
+                const isoStr = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+                const hrs = l.emoji !== '💊' ? getHoursSinceLastMed(l.timestamp) : null;
+                return `<div class="entry-item ${l.emoji==='💊'?'entry-med':''}">
+                    <div class="entry-time">
+                        <input type="datetime-local" class="entry-time-edit" value="${isoStr}" onchange="updateEntryTime(${i}, this.value)">
+                        ${hrs ? `<span style="color:#2196f3; font-weight:bold; display:block; font-size:9px; margin-top:2px;">💊+${hrs}h</span>` : ''}
+                    </div>
+                    <div class="entry-emoji">${l.emoji}</div>
+                    <div class="entry-memo" onclick="editMemo(${i})">${l.memo || '(メモなし)'}</div>
+                    <button style="border:none; background:none; color:#ffab91; font-size:18px;" onclick="deleteEntry(${i})">×</button>
+                </div>`;
+            }).join('');
+        }
+        function updateEntryTime(index, newDt) { const newTs = new Date(newDt).getTime(); if (!isNaN(newTs)) { logs[index].timestamp = newTs; logs.sort((a, b) => b.timestamp - a.timestamp); save(); } }
+        function editMemo(index) { const newMemo = prompt('メモを編集', logs[index].memo); if (newMemo !== null) { logs[index].memo = newMemo; save(); } }
+        function renderChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            const now = Date.now();
+            const periodMs = currentPeriod * 24 * 60 * 60 * 1000;
+            const data = logs.filter(l => l.emoji !== '💊' && l.timestamp >= (now - periodMs)).sort((a, b) => a.timestamp - b.timestamp);
+            const emojiList = ['😣', '🙁', '😐', '😉', '😆'];
+            if (myChart) myChart.destroy();
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(l => { const d = new Date(l.timestamp); return currentPeriod === 1 ? d.getHours() + "時" : (d.getMonth()+1)+"/"+d.getDate(); }),
+                    datasets: [{ data: data.map(l => emojiList.indexOf(l.emoji) + 1), borderColor: '#64b5f6', backgroundColor: 'rgba(227, 242, 253, 0.5)', pointRadius: 5, fill: true, tension: 0.3 }]
+                },
+                options: { scales: { y: { min: 1, max: 5, ticks: { callback: v => emojiList[v-1], stepSize: 1 } } }, plugins: { legend: { display: false } } }
+            });
+        }
+        function exportCSV() {
+            let csv = "\uFEFF日時,気分,メモ,最終服薬からの時間\n";
+            logs.forEach(l => {
+                const d = new Date(l.timestamp);
+                csv += `"${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}","${l.emoji}","${(l.memo || '').replace(/"/g, '""')}","${l.emoji !== '💊' ? getHoursSinceLastMed(l.timestamp) : '-'}"\n`;
+            });
+            const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); link.download = `life_log.csv`; link.click();
+        }
+        function exportChart() { const link = document.createElement("a"); link.href = myChart.toBase64Image(); link.download = `mood_chart.png`; link.click(); }
+        function deleteEntry(i) { if(confirm('削除しますか？')) { logs.splice(i, 1); save(); } }
+        function save() { localStorage.setItem('moodLogV7', JSON.stringify(logs)); updateView(); }
+        updateView();
+    </script>
+</body>
+</html>
